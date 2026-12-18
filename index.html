@@ -31,15 +31,17 @@ const mk=(i,q,c,a,d,g)=>({id:'q'+i,passage:PS,question:q,choices:c,answer:a,diff
 const SQ=[mk(1,'Which choice best states the main idea of the text?',['The tram line has helped nearby businesses.','Construction ruined local shops.','Cafes dislike the tram.','Ridership has fallen.'],'A','Easy','Information and Ideas'),
 mk(2,'As used in the text, "warned" most nearly means',['cautioned','scolded','invited','ignored'],'A','Medium','Craft and Structure'),
 mk(3,'Which choice completes the text with the most logical transition?',['However','Similarly','For example','Therefore'],'A','Hard','Expression of Ideas')];
+SQ[0].explanation='The text says ridership grew and nearby cafes saw higher sales, so the tram helped local business.';SQ[1].explanation='Here "warned" means cautioned: critics gave advance notice of a risk.';
 const seedD=()=>({q:Object.fromEntries(SQ.map(q=>[q.id,q])),a:{a1:{id:'a1',title:'Week 1: Warm-up',due:'2026-12-25',qs:SQ}},s:{aziza:{id:'aziza',name:'Aziza'},jasur:{id:'jasur',name:'Jasur'}},r:{'a1|aziza':{aid:'a1',sid:'aziza',ans:['A','B','A'],score:2}}});
 let mem=null;const rd=()=>{try{return localStorage.hw}catch{return mem}},wr=v=>{try{localStorage.hw=v}catch{mem=v}};
 function demo(act,p){const d=rd()?JSON.parse(rd()):seedD(),save=()=>wr(JSON.stringify(d)),k=p.aid+'|'+p.sid;
  if(act=='join'){const n=p.name.trim().replace(/\s+/g,' ').slice(0,40);if(!n)throw Error('Enter your name');const id=n.toLowerCase();d.s[id]??={id,name:n};save();return d.s[id]}
  if(act=='home')return Object.values(d.a).reverse().map(a=>({...a,n:a.qs.length,score:d.r[a.id+'|'+p.sid]?.score}));
  if(act=='open'||act=='submit'){const a=d.a[p.aid];if(act=='submit'&&!d.r[k]){d.r[k]={aid:p.aid,sid:p.sid,ans:p.ans,score:a.qs.filter((q,i)=>q.answer==p.ans[i]).length};save()}
-  const r=d.r[k]||null;return{a:r?a:{...a,qs:a.qs.map(({answer,...q})=>q)},r}}
+  const r=d.r[k]||null;return{a:r?a:{...a,qs:a.qs.map(({answer,explanation,...q})=>q)},r}}
  if(p.pin!='1234')throw Error('Wrong teacher PIN');
  if(act=='put')p.items.forEach(x=>d[p.kind][x.id]=x);
+ if(act=='retake')delete d.r[p.aid+'|'+p.sid];
  if(act=='del'){delete d[p.kind][p.id];for(const i in d.r)if(d.r[i][p.kind=='a'?'aid':'sid']==p.id)delete d.r[i]}
  save();return Object.fromEntries(Object.entries(d).map(([n,v])=>[n,Object.values(v)]))}
 async function api(act,p){try{if(!URL_)return demo(act,p);
@@ -48,22 +50,23 @@ async function api(act,p){try{if(!URL_)return demo(act,p);
 const head=(...b)=>`<header><b>☀️ Brightline SAT</b>${b.join('')}<button onclick="location.reload()">Log out</button></header>`;
 
 function login(){app.innerHTML=`<div class="hero"><i></i><h1>Practice a little. Score a lot.</h1><p>Your SAT English homework, all in one place.</p>
-<div class="card"><input id="nm" placeholder="Your first and last name" aria-label="Your name"><button class="p" onclick="join()">Start as student</button></div>
+<div class="card"><input id="nm" placeholder="Your first and last name" aria-label="Your name"><input id="cc" placeholder="Class code (if given)" aria-label="Class code"><button class="p" onclick="join()">Start as student</button></div>
 <div class="card"><input id="pn" type="password" placeholder="Teacher PIN" aria-label="Teacher PIN"><button onclick="teach()">Open teacher dashboard</button></div></div>`}
-async function join(){me=await api('join',{name:$('#nm').value});home()}
+async function join(){me=await api('join',{name:$('#nm').value,code:$('#cc').value});home()}
 async function home(){clearInterval(clock);const l=await api('home',{sid:me.id});
- app.innerHTML=head()+`<h1>Hi, ${E(me.name)}!</h1><h2>Your homework</h2>`+(l.map(a=>`<div class="card row"><span><b>${E(a.title)}</b><br>${a.n} questions${a.due?', due '+E(a.due):''}</span>
+ app.innerHTML=head()+`<h1>Hi, ${E(me.name)}!</h1><h2>Your homework</h2>`+(l.map(a=>`<div class="card row"><span><b>${E(a.title)}</b><br>${a.n} questions${a.mins?', '+E(a.mins)+' min':''}${a.due?', due '+E(a.due):''}</span>
  ${a.score!=null?`<span class="tag ok">Done: ${a.score}/${a.n}</span>`:''}<button class="p" onclick="openA('${E(a.id)}')">${a.score!=null?'Review':'Start'}</button></div>`).join('')||'<div class="card">No homework yet. Check back soon.</div>')}
-async function openA(id){const{a,r}=await api('open',{aid:id,sid:me.id});X={a,r,i:0,ans:r?r.ans:[],out:{},mark:{},t:0};quiz();if(!r)clock=setInterval(()=>{X.t++;const e=$('#tm');if(e)e.textContent=time()},1000)}
-const time=()=>Math.floor(X.t/60)+':'+String(X.t%60).padStart(2,'0');
+async function openA(id){const{a,r}=await api('open',{aid:id,sid:me.id});if(a.mins&&!r&&!confirm('This homework is timed: '+a.mins+' minutes. Start now?'))return;
+ X={a,r,i:0,ans:r?r.ans:[],out:{},mark:{},t:0};quiz();if(!r)clock=setInterval(()=>{X.t++;if(X.a.mins&&X.t>=X.a.mins*60){submit(true);return}const e=$('#tm');if(e)e.textContent=time()},1000)}
+const time=()=>{const s=X.a.mins?Math.max(0,X.a.mins*60-X.t):X.t;return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function quiz(){const{a,r,i,ans,out,mark}=X,q=a.qs[i];
  app.innerHTML=`<header><b>${E(a.title)}</b><span id="tm">${r?'Score '+r.score+'/'+a.qs.length:time()}</span><button onclick="home()">Exit</button></header>
 <div class="blue"><div>${E(q.passage)}</div><div><div class="bar"><b>${i+1}</b>${r?(ans[i]==q.answer?'Correct':'Missed'):`<button onclick="X.mark[${i}]^=1;quiz()">${mark[i]?'🔖 Marked':'Mark for review'}</button>`}</div><p>${E(q.question)}</p>
-${L.map((l,j)=>`<div class="ch"><button class="c ${r?(q.answer==l?'right':ans[i]==l?'wrong':''):ans[i]==l?'sel':''} ${out[i+l]?'x':''}" onclick="pick('${l}')"><b>${l}</b>&nbsp; ${E(q.choices[j])}</button>${r?'':`<button aria-label="Cross out ${l}" onclick="X.out['${i+l}']^=1;quiz()">⊘</button>`}</div>`).join('')}</div></div>
+${L.map((l,j)=>`<div class="ch"><button class="c ${r?(q.answer==l?'right':ans[i]==l?'wrong':''):ans[i]==l?'sel':''} ${out[i+l]?'x':''}" onclick="pick('${l}')"><b>${l}</b>&nbsp; ${E(q.choices[j])}</button>${r?'':`<button aria-label="Cross out ${l}" onclick="X.out['${i+l}']^=1;quiz()">⊘</button>`}</div>`).join('')}${r&&q.explanation?`<p class="card" style="margin-top:14px">${E(q.explanation)}</p>`:''}</div></div>
 <p class="row" style="justify-content:center">${a.qs.map((q,j)=>`<button class="${j==i?'on':r?(ans[j]==q.answer?'right':'wrong'):ans[j]?'sel':''}" onclick="X.i=${j};quiz()">${j+1}${mark[j]?'🔖':''}</button>`).join('')}</p>
 <div class="row"><span></span>${i?'<button onclick="X.i--;quiz()">Back</button>':''}${i<a.qs.length-1?'<button class="p" onclick="X.i++;quiz()">Next</button>':r?'':'<button class="p" onclick="submit()">Submit homework</button>'}</div>`}
 function pick(l){if(!X.r){X.ans[X.i]=l;quiz()}}
-async function submit(){const{a,ans}=X,left=a.qs.filter((q,i)=>!ans[i]).length;if(!confirm(left?left+' unanswered. Submit anyway?':'Submit your answers?'))return;
+async function submit(force){const{a,ans}=X,left=a.qs.filter((q,i)=>!ans[i]).length;if(!force&&!confirm(left?left+' unanswered. Submit anyway?':'Submit your answers?'))return;
  clearInterval(clock);const o=await api('submit',{aid:a.id,sid:me.id,ans:a.qs.map((q,i)=>ans[i]||'')});X={...X,...o,i:0,ans:o.r.ans};quiz()}
 
 async function teach(){pin=$('#pn').value;T=await api('get',{pin});dash()}
@@ -73,28 +76,34 @@ function dash(){const tabs={bank:'Question bank',hw:'Homework',res:'Results'};
  if(tab=='bank')h+=`<div class="card"><h2 style="margin-top:0">Add a question</h2><textarea id="f0" placeholder="Passage"></textarea><input id="f1" placeholder="Question">
  <div class="grid">${L.map((l,i)=>`<input id="f${i+2}" placeholder="Choice ${l}">`).join('')}<select id="f6" aria-label="Correct answer">${L.map(l=>`<option value="${l}">Answer: ${l}</option>`).join('')}</select>
  <select id="f7" aria-label="Difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select><select id="f8" aria-label="Category">${['Information and Ideas','Craft and Structure','Expression of Ideas','Standard English Conventions'].map(c=>`<option>${c}</option>`).join('')}</select></div>
- <p class="row"><button class="p" onclick="addQ()">Save to bank</button><label>Import JSON or CSV <input type="file" accept=".json,.csv" onchange="imp(this.files[0])"></label></p>
- <small>Columns: passage, question, A, B, C, D, answer, difficulty, category</small></div>`;
- if(tab=='bank'||tab=='hw'){if(tab=='hw')h+=`<div class="card grid"><input id="ti" placeholder="Homework title"><input id="du" type="date" aria-label="Due date"><button class="p" onclick="assign()">Assign to group</button></div>`;
+ <textarea id="f9" placeholder="Explanation: why the answer is correct (optional, shown after submitting)" style="margin-top:10px"></textarea><p class="row"><button class="p" onclick="addQ()">Save to bank</button><label>Import JSON or CSV <input type="file" accept=".json,.csv" onchange="imp(this.files[0])"></label></p>
+ <small>Columns: passage, question, A, B, C, D, answer, difficulty, category, explanation (optional)</small></div>`;
+ if(tab=='bank'||tab=='hw'){if(tab=='hw')h+=`<div class="card grid"><input id="ti" placeholder="Homework title"><input id="du" type="date" aria-label="Due date"><input id="mn" type="number" min="0" placeholder="Minutes (0 = untimed)" aria-label="Time limit in minutes"><button class="p" onclick="assign()">Assign to group</button></div>`;
   h+=`<h2>${T.q.length} questions</h2><input placeholder="Search by text, difficulty or category" oninput="for(const e of document.querySelectorAll('.q'))e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase())">`+
   T.q.map(q=>`<div class="card row q"><span>${tab=='hw'?`<input type="checkbox" style="width:auto" ${picked.has(q.id)?'checked':''} onchange="this.checked?picked.add('${E(q.id)}'):picked.delete('${E(q.id)}')"> `:''}${E(q.question)}</span><span class="tag">${E(q.difficulty)}</span><span class="tag ok">${E(q.category)}</span>${tab=='bank'?`<button onclick="del('q','${E(q.id)}')">Delete</button>`:''}</div>`).join('')}
- if(tab=='res')h+=`<h2>Group: ${T.s.length} students</h2><div class="row">${T.s.map(s=>`<button onclick="del('s','${E(s.id)}')" aria-label="Remove ${E(s.name)}">${E(s.name)} ✕</button>`).join('')}</div>`+
+ if(tab=='res')h+=`<h2>Group: ${T.s.length} students</h2><div class="row">${T.s.map(s=>`<button onclick="del('s','${E(s.id)}')" aria-label="Remove ${E(s.name)}">${E(s.name)} ✕</button>`).join('')}</div><p><button onclick="exportCsv()">Download results (CSV)</button></p>`+(T.r.length?`<div class="card"><b>Group accuracy by category</b>${stats()}</div>`:'')+
   T.a.map(a=>{const R=T.r.filter(r=>r.aid==a.id),miss=a.qs.map((q,i)=>R.filter(r=>r.ans[i]!=q.answer).length);
   return`<div class="card"><div class="row"><span><b>${E(a.title)}</b> ${R.length}/${T.s.length} completed</span><button onclick="del('a','${E(a.id)}')">Delete</button></div>
-  ${T.s.map(s=>{const r=R.find(r=>r.sid==s.id);return`<p class="row"><span>${E(s.name)}</span>${r?`<span class="tag ok">${r.score}/${a.qs.length}</span>${a.qs.map((q,i)=>r.ans[i]!=q.answer?`<span class="tag no" title="${E(q.question)}">Missed Q${i+1}</span>`:'').join('')}`:'<span class="tag">Not completed</span>'}</p>`}).join('')}
+  ${T.s.map(s=>{const r=R.find(r=>r.sid==s.id);return`<p class="row"><span>${E(s.name)}</span>${r?`<span class="tag ok">${r.score}/${a.qs.length}</span>${a.qs.map((q,i)=>r.ans[i]!=q.answer?`<span class="tag no" title="${E(q.question)}">Missed Q${i+1}</span>`:'').join('')}<button onclick="retake('${E(a.id)}','${E(s.id)}')">Allow retake</button>`:'<span class="tag">Not completed</span>'}</p>`}).join('')}
   <details><summary>Questions and miss counts</summary>${a.qs.map((q,i)=>`<p>Q${i+1}. ${E(q.question)} <span class="tag no">${miss[i]} missed</span></p>`).join('')}</details></div>`}).join('');
  app.innerHTML=h}
 function norm(o){const k={};for(const n in o)k[n.trim().toLowerCase()]=o[n];
- const q={id:uid(),passage:k.passage||k.paragraph||'',question:String(k.question||''),choices:k.choices||k.variants||L.map(l=>k[l.toLowerCase()]||''),answer:String(k.answer||'').trim().toUpperCase(),difficulty:k.difficulty||'Medium',category:k.category||'Uncategorized'};
+ const q={id:uid(),passage:k.passage||k.paragraph||'',question:String(k.question||''),choices:k.choices||k.variants||L.map(l=>k[l.toLowerCase()]||''),answer:String(k.answer||'').trim().toUpperCase(),difficulty:k.difficulty||'Medium',category:k.category||'Uncategorized',explanation:String(k.explanation||'')};
  return q.question&&L.includes(q.answer)&&q.choices.length==4&&q.choices.every(c=>String(c).trim())?q:null}
-function addQ(){const v=i=>$('#f'+i).value.trim(),q=norm({passage:v(0),question:v(1),a:v(2),b:v(3),c:v(4),d:v(5),answer:v(6),difficulty:v(7),category:v(8)});q?send('put',{kind:'q',items:[q]}):alert('Fill in the question and all four choices.')}
+function addQ(){const v=i=>$('#f'+i).value.trim(),q=norm({passage:v(0),question:v(1),a:v(2),b:v(3),c:v(4),d:v(5),answer:v(6),difficulty:v(7),category:v(8),explanation:v(9)});q?send('put',{kind:'q',items:[q]}):alert('Fill in the question and all four choices.')}
 function csv(t){const R=[[]];let c='',s=0;for(let i=0;i<t.length;i++){const x=t[i];
   if(s){if(x=='"'){if(t[i+1]=='"'){c+=x;i++}else s=0}else c+=x}else if(x=='"')s=1;else if(x==','){R.at(-1).push(c);c=''}else if(x=='\n'){R.at(-1).push(c);c='';R.push([])}else if(x!='\r')c+=x}
  R.at(-1).push(c);const[h,...rows]=R;return rows.filter(r=>r.join('')).map(r=>Object.fromEntries(h.map((n,i)=>[n.replace('\ufeff',''),r[i]])))}
 async function imp(f){try{const t=await f.text(),raw=/json$/i.test(f.name)?JSON.parse(t):csv(t),items=raw.map(norm).filter(Boolean);
  alert(`Imported ${items.length}, skipped ${raw.length-items.length} incomplete rows.`);if(items.length)send('put',{kind:'q',items})}catch(e){alert('Could not read that file: '+e.message)}}
 function assign(){const qs=T.q.filter(q=>picked.has(q.id)),title=$('#ti').value.trim();if(!title||!qs.length)return alert('Add a title and tick at least one question.');
- const due=$('#du').value;picked.clear();tab='res';send('put',{kind:'a',items:[{id:uid(),title,due,qs}]})}
+ const due=$('#du').value,mins=Math.max(0,+$('#mn').value||0);picked.clear();tab='res';send('put',{kind:'a',items:[{id:uid(),title,due,mins,qs}]})}
+function stats(){const c={};T.r.forEach(r=>{const a=T.a.find(a=>a.id==r.aid);a&&a.qs.forEach((q,i)=>{const o=c[q.category]??={n:0,ok:0};o.n++;if(r.ans[i]==q.answer)o.ok++})});
+ return Object.entries(c).map(([k,o])=>{const p=Math.round(o.ok/o.n*100);return`<p class="row"><span>${E(k)}</span><span style="flex:2;min-width:120px;background:#eeedfb;border-radius:9px;height:12px"><i style="display:block;width:${p}%;height:100%;border-radius:9px;background:${p<60?'var(--coral)':p<80?'var(--sun)':'var(--mint)'}"></i></span><b>${p}%</b></p>`}).join('')}
+function exportCsv(){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},rows=[['Student','Homework','Score','Total','Missed questions']];
+ T.a.forEach(a=>T.s.forEach(s=>{const r=T.r.find(r=>r.aid==a.id&&r.sid==s.id);rows.push([s.name,a.title,r?r.score:'Not completed',a.qs.length,r?a.qs.map((x,i)=>r.ans[i]!=x.answer?i+1:'').filter(Boolean).join(' '):''])}));
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));l.download='results.csv';l.click()}
+function retake(a,s){if(confirm('Delete this attempt so the student can retake it?'))send('retake',{aid:a,sid:s})}
 function del(kind,id){if(confirm('Delete this? Related results are removed too.'))send('del',{kind,id})}
 login();
 </script></body></html>
