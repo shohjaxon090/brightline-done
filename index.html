@@ -1,0 +1,100 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Brightline SAT</title><meta name="claude:search" content="Brightline SAT is a homework site for SAT Reading and Writing classes. Students log in by name to answer Bluebook-style questions; a teacher builds a question bank, assigns homework and sees who missed what. Bright, minimal design. Demo mode with sample data.">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d1b45;--blue:#5546f5;--coral:#ff6b5e;--sun:#ffc53d;--mint:#0f9f86;--bg:#f6f6ff;--line:#e4e3f5}
+*{box-sizing:border-box}:root{color-scheme:light}html{padding-top:env(safe-area-inset-top,0)}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:24px}h1{font-size:clamp(28px,5vw,44px);line-height:1.15;letter-spacing:-.02em;margin:8px 0}h2{font-size:20px;margin:28px 0 12px}
+header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:24px}header b{font-size:18px;margin-right:auto}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
+input,textarea,select{width:100%}textarea{min-height:80px}button{cursor:pointer;font-weight:600}:focus-visible{outline:3px solid var(--sun)}
+.p{background:var(--blue);border-color:var(--blue);color:#fff}.on{background:var(--ink);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>span:first-child{flex:1;min-width:200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:#fff0c9}.ok{background:#d5f5ee;color:#08705e}.no{background:#ffe3e0;color:#a8291d}
+.hero{max-width:440px;margin:6vh auto;text-align:center}.hero i{display:block;width:72px;height:12px;margin:auto;border-radius:9px;background:linear-gradient(90deg,var(--coral) 33%,var(--sun) 0 66%,var(--mint) 0)}
+.hero input,.hero button{width:100%;margin-top:10px}
+.blue{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid var(--line);border-top:4px dashed var(--ink);border-bottom:4px dashed var(--ink)}
+.blue>div{padding:24px;font-family:'Source Serif 4',Georgia,serif;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}.blue>div+div{border-left:6px solid var(--line);white-space:normal}
+.bar{display:flex;gap:10px;align-items:center;background:#eeedfb;padding:4px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px}.bar b{background:var(--ink);color:#fff;padding:4px 11px}.bar button{margin-left:auto;border:0;background:none;padding:4px}
+.ch{display:flex;gap:6px;margin-top:10px}.ch button{font-weight:400;text-align:left}.ch .c{flex:1}.sel{border:2px solid var(--blue);background:#eeecff}.x{text-decoration:line-through;opacity:.45}.right{border:2px solid var(--mint);background:#d5f5ee}.wrong{border:2px solid var(--coral);background:#ffe3e0}
+@media(max-width:700px){.blue{grid-template-columns:1fr}.blue>div+div{border-left:0;border-top:6px solid var(--line)}}
+</style></head><body><main id="app"></main><script>
+// Paste your Supabase Project URL and anon/publishable key. Left empty = demo mode (this browser only, PIN 1234).
+const URL_='https://kayyntvyqjajhmtczkku.supabase.co', KEY='sb_publishable_ecfYrS39Dypq1inYMpTolA_VslSx23n';
+const $=s=>document.querySelector(s), app=$('#app'), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), L=['A','B','C','D'];
+let me,pin,T,tab='bank',picked=new Set(),X,clock;
+
+const PS="The city's new tram line opened last spring. Ridership has grown every month since, and local cafes along the route report that morning sales are up. Critics had warned that construction would hurt small businesses, yet most of the shops near the stations stayed open throughout the project.";
+const mk=(i,q,c,a,d,g)=>({id:'q'+i,passage:PS,question:q,choices:c,answer:a,difficulty:d,category:g});
+const SQ=[mk(1,'Which choice best states the main idea of the text?',['The tram line has helped nearby businesses.','Construction ruined local shops.','Cafes dislike the tram.','Ridership has fallen.'],'A','Easy','Information and Ideas'),
+mk(2,'As used in the text, "warned" most nearly means',['cautioned','scolded','invited','ignored'],'A','Medium','Craft and Structure'),
+mk(3,'Which choice completes the text with the most logical transition?',['However','Similarly','For example','Therefore'],'A','Hard','Expression of Ideas')];
+const seedD=()=>({q:Object.fromEntries(SQ.map(q=>[q.id,q])),a:{a1:{id:'a1',title:'Week 1: Warm-up',due:'2026-12-25',qs:SQ}},s:{aziza:{id:'aziza',name:'Aziza'},jasur:{id:'jasur',name:'Jasur'}},r:{'a1|aziza':{aid:'a1',sid:'aziza',ans:['A','B','A'],score:2}}});
+let mem=null;const rd=()=>{try{return localStorage.hw}catch{return mem}},wr=v=>{try{localStorage.hw=v}catch{mem=v}};
+function demo(act,p){const d=rd()?JSON.parse(rd()):seedD(),save=()=>wr(JSON.stringify(d)),k=p.aid+'|'+p.sid;
+ if(act=='join'){const n=p.name.trim().replace(/\s+/g,' ').slice(0,40);if(!n)throw Error('Enter your name');const id=n.toLowerCase();d.s[id]??={id,name:n};save();return d.s[id]}
+ if(act=='home')return Object.values(d.a).reverse().map(a=>({...a,n:a.qs.length,score:d.r[a.id+'|'+p.sid]?.score}));
+ if(act=='open'||act=='submit'){const a=d.a[p.aid];if(act=='submit'&&!d.r[k]){d.r[k]={aid:p.aid,sid:p.sid,ans:p.ans,score:a.qs.filter((q,i)=>q.answer==p.ans[i]).length};save()}
+  const r=d.r[k]||null;return{a:r?a:{...a,qs:a.qs.map(({answer,...q})=>q)},r}}
+ if(p.pin!='1234')throw Error('Wrong teacher PIN');
+ if(act=='put')p.items.forEach(x=>d[p.kind][x.id]=x);
+ if(act=='del'){delete d[p.kind][p.id];for(const i in d.r)if(d.r[i][p.kind=='a'?'aid':'sid']==p.id)delete d.r[i]}
+ save();return Object.fromEntries(Object.entries(d).map(([n,v])=>[n,Object.values(v)]))}
+async function api(act,p){try{if(!URL_)return demo(act,p);
+ const r=await fetch(URL_+'/rest/v1/rpc/hw_api',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({act,p})}),j=await r.json();
+ if(!r.ok)throw Error(j.message);return j}catch(e){alert(e.message);throw e}}
+const head=(...b)=>`<header><b>☀️ Brightline SAT</b>${b.join('')}<button onclick="location.reload()">Log out</button></header>`;
+
+function login(){app.innerHTML=`<div class="hero"><i></i><h1>Practice a little. Score a lot.</h1><p>Your SAT English homework, all in one place.</p>
+<div class="card"><input id="nm" placeholder="Your first and last name" aria-label="Your name"><button class="p" onclick="join()">Start as student</button></div>
+<div class="card"><input id="pn" type="password" placeholder="Teacher PIN" aria-label="Teacher PIN"><button onclick="teach()">Open teacher dashboard</button></div></div>`}
+async function join(){me=await api('join',{name:$('#nm').value});home()}
+async function home(){clearInterval(clock);const l=await api('home',{sid:me.id});
+ app.innerHTML=head()+`<h1>Hi, ${E(me.name)}!</h1><h2>Your homework</h2>`+(l.map(a=>`<div class="card row"><span><b>${E(a.title)}</b><br>${a.n} questions${a.due?', due '+E(a.due):''}</span>
+ ${a.score!=null?`<span class="tag ok">Done: ${a.score}/${a.n}</span>`:''}<button class="p" onclick="openA('${E(a.id)}')">${a.score!=null?'Review':'Start'}</button></div>`).join('')||'<div class="card">No homework yet. Check back soon.</div>')}
+async function openA(id){const{a,r}=await api('open',{aid:id,sid:me.id});X={a,r,i:0,ans:r?r.ans:[],out:{},mark:{},t:0};quiz();if(!r)clock=setInterval(()=>{X.t++;const e=$('#tm');if(e)e.textContent=time()},1000)}
+const time=()=>Math.floor(X.t/60)+':'+String(X.t%60).padStart(2,'0');
+function quiz(){const{a,r,i,ans,out,mark}=X,q=a.qs[i];
+ app.innerHTML=`<header><b>${E(a.title)}</b><span id="tm">${r?'Score '+r.score+'/'+a.qs.length:time()}</span><button onclick="home()">Exit</button></header>
+<div class="blue"><div>${E(q.passage)}</div><div><div class="bar"><b>${i+1}</b>${r?(ans[i]==q.answer?'Correct':'Missed'):`<button onclick="X.mark[${i}]^=1;quiz()">${mark[i]?'🔖 Marked':'Mark for review'}</button>`}</div><p>${E(q.question)}</p>
+${L.map((l,j)=>`<div class="ch"><button class="c ${r?(q.answer==l?'right':ans[i]==l?'wrong':''):ans[i]==l?'sel':''} ${out[i+l]?'x':''}" onclick="pick('${l}')"><b>${l}</b>&nbsp; ${E(q.choices[j])}</button>${r?'':`<button aria-label="Cross out ${l}" onclick="X.out['${i+l}']^=1;quiz()">⊘</button>`}</div>`).join('')}</div></div>
+<p class="row" style="justify-content:center">${a.qs.map((q,j)=>`<button class="${j==i?'on':r?(ans[j]==q.answer?'right':'wrong'):ans[j]?'sel':''}" onclick="X.i=${j};quiz()">${j+1}${mark[j]?'🔖':''}</button>`).join('')}</p>
+<div class="row"><span></span>${i?'<button onclick="X.i--;quiz()">Back</button>':''}${i<a.qs.length-1?'<button class="p" onclick="X.i++;quiz()">Next</button>':r?'':'<button class="p" onclick="submit()">Submit homework</button>'}</div>`}
+function pick(l){if(!X.r){X.ans[X.i]=l;quiz()}}
+async function submit(){const{a,ans}=X,left=a.qs.filter((q,i)=>!ans[i]).length;if(!confirm(left?left+' unanswered. Submit anyway?':'Submit your answers?'))return;
+ clearInterval(clock);const o=await api('submit',{aid:a.id,sid:me.id,ans:a.qs.map((q,i)=>ans[i]||'')});X={...X,...o,i:0,ans:o.r.ans};quiz()}
+
+async function teach(){pin=$('#pn').value;T=await api('get',{pin});dash()}
+async function send(act,o){T=await api(act,{pin,...o});dash()}
+function dash(){const tabs={bank:'Question bank',hw:'Homework',res:'Results'};
+ let h=head(...Object.entries(tabs).map(([k,v])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';dash()">${v}</button>`),`<button onclick="send('get')">Refresh</button>`);
+ if(tab=='bank')h+=`<div class="card"><h2 style="margin-top:0">Add a question</h2><textarea id="f0" placeholder="Passage"></textarea><input id="f1" placeholder="Question">
+ <div class="grid">${L.map((l,i)=>`<input id="f${i+2}" placeholder="Choice ${l}">`).join('')}<select id="f6" aria-label="Correct answer">${L.map(l=>`<option value="${l}">Answer: ${l}</option>`).join('')}</select>
+ <select id="f7" aria-label="Difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select><select id="f8" aria-label="Category">${['Information and Ideas','Craft and Structure','Expression of Ideas','Standard English Conventions'].map(c=>`<option>${c}</option>`).join('')}</select></div>
+ <p class="row"><button class="p" onclick="addQ()">Save to bank</button><label>Import JSON or CSV <input type="file" accept=".json,.csv" onchange="imp(this.files[0])"></label></p>
+ <small>Columns: passage, question, A, B, C, D, answer, difficulty, category</small></div>`;
+ if(tab=='bank'||tab=='hw'){if(tab=='hw')h+=`<div class="card grid"><input id="ti" placeholder="Homework title"><input id="du" type="date" aria-label="Due date"><button class="p" onclick="assign()">Assign to group</button></div>`;
+  h+=`<h2>${T.q.length} questions</h2><input placeholder="Search by text, difficulty or category" oninput="for(const e of document.querySelectorAll('.q'))e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase())">`+
+  T.q.map(q=>`<div class="card row q"><span>${tab=='hw'?`<input type="checkbox" style="width:auto" ${picked.has(q.id)?'checked':''} onchange="this.checked?picked.add('${E(q.id)}'):picked.delete('${E(q.id)}')"> `:''}${E(q.question)}</span><span class="tag">${E(q.difficulty)}</span><span class="tag ok">${E(q.category)}</span>${tab=='bank'?`<button onclick="del('q','${E(q.id)}')">Delete</button>`:''}</div>`).join('')}
+ if(tab=='res')h+=`<h2>Group: ${T.s.length} students</h2><div class="row">${T.s.map(s=>`<button onclick="del('s','${E(s.id)}')" aria-label="Remove ${E(s.name)}">${E(s.name)} ✕</button>`).join('')}</div>`+
+  T.a.map(a=>{const R=T.r.filter(r=>r.aid==a.id),miss=a.qs.map((q,i)=>R.filter(r=>r.ans[i]!=q.answer).length);
+  return`<div class="card"><div class="row"><span><b>${E(a.title)}</b> ${R.length}/${T.s.length} completed</span><button onclick="del('a','${E(a.id)}')">Delete</button></div>
+  ${T.s.map(s=>{const r=R.find(r=>r.sid==s.id);return`<p class="row"><span>${E(s.name)}</span>${r?`<span class="tag ok">${r.score}/${a.qs.length}</span>${a.qs.map((q,i)=>r.ans[i]!=q.answer?`<span class="tag no" title="${E(q.question)}">Missed Q${i+1}</span>`:'').join('')}`:'<span class="tag">Not completed</span>'}</p>`}).join('')}
+  <details><summary>Questions and miss counts</summary>${a.qs.map((q,i)=>`<p>Q${i+1}. ${E(q.question)} <span class="tag no">${miss[i]} missed</span></p>`).join('')}</details></div>`}).join('');
+ app.innerHTML=h}
+function norm(o){const k={};for(const n in o)k[n.trim().toLowerCase()]=o[n];
+ const q={id:uid(),passage:k.passage||k.paragraph||'',question:String(k.question||''),choices:k.choices||k.variants||L.map(l=>k[l.toLowerCase()]||''),answer:String(k.answer||'').trim().toUpperCase(),difficulty:k.difficulty||'Medium',category:k.category||'Uncategorized'};
+ return q.question&&L.includes(q.answer)&&q.choices.length==4&&q.choices.every(c=>String(c).trim())?q:null}
+function addQ(){const v=i=>$('#f'+i).value.trim(),q=norm({passage:v(0),question:v(1),a:v(2),b:v(3),c:v(4),d:v(5),answer:v(6),difficulty:v(7),category:v(8)});q?send('put',{kind:'q',items:[q]}):alert('Fill in the question and all four choices.')}
+function csv(t){const R=[[]];let c='',s=0;for(let i=0;i<t.length;i++){const x=t[i];
+  if(s){if(x=='"'){if(t[i+1]=='"'){c+=x;i++}else s=0}else c+=x}else if(x=='"')s=1;else if(x==','){R.at(-1).push(c);c=''}else if(x=='\n'){R.at(-1).push(c);c='';R.push([])}else if(x!='\r')c+=x}
+ R.at(-1).push(c);const[h,...rows]=R;return rows.filter(r=>r.join('')).map(r=>Object.fromEntries(h.map((n,i)=>[n.replace('\ufeff',''),r[i]])))}
+async function imp(f){try{const t=await f.text(),raw=/json$/i.test(f.name)?JSON.parse(t):csv(t),items=raw.map(norm).filter(Boolean);
+ alert(`Imported ${items.length}, skipped ${raw.length-items.length} incomplete rows.`);if(items.length)send('put',{kind:'q',items})}catch(e){alert('Could not read that file: '+e.message)}}
+function assign(){const qs=T.q.filter(q=>picked.has(q.id)),title=$('#ti').value.trim();if(!title||!qs.length)return alert('Add a title and tick at least one question.');
+ const due=$('#du').value;picked.clear();tab='res';send('put',{kind:'a',items:[{id:uid(),title,due,qs}]})}
+function del(kind,id){if(confirm('Delete this? Related results are removed too.'))send('del',{kind,id})}
+login();
+</script></body></html>
